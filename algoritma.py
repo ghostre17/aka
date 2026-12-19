@@ -5,7 +5,7 @@ sys.setrecursionlimit(20000)
 
 def iteratif_naif(base, n):
     hasil = 1
-    for _ in range(n):
+    for i in range(n):
         hasil *= base
     return hasil
 
