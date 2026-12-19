@@ -9,23 +9,19 @@ def linear_count(n):
     return count
 
 def fast_count(n):
-    if n == 0:
-        return 0
-    
-    half_count = fast_count(n // 2)
-    
-    if n % 2 == 0:
-        return half_count + 1
-    
-    return half_count + 2
+    count = 0
+
+    while n > 0:
+        count += 1 if n % 2 == 0 else 2
+        n //= 2
+
+    return count
 
 def naive_power(base, exp):
-    result = 1
+    if exp == 0:
+        return 1
 
-    for _ in range(exp):
-        result *= base
-
-    return result
+    return base * naive_power(base, exp - 1)
 
 def fast_power(basis, n):
     
