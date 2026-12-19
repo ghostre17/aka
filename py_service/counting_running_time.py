@@ -1,7 +1,7 @@
 import time
 import numpy as np
 import matplotlib.pyplot as plt
-from algoritma import (iteratif_naif, iteratif_cepat, rekursif_naif,
+from py_service.algoritma import (iteratif_naif, iteratif_cepat, rekursif_naif,
                        rekursif_cepat, linear_count, fast_count)
 
 BASIS = 99931
