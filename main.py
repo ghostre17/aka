@@ -1,5 +1,5 @@
 import pandas as pd
-import service as s
+import aka.servicce as s
 import matplotlib.pyplot as plt
 import time
 import math
