@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Proyeksi Pasien: Iteratif vs Rekursif</title>
+<meta name="claude:search" content="Aplikasi pembanding running time perpangkatan naif dan cepat, masing-masing iteratif dan rekursif, untuk memproyeksikan jumlah pasien, tempat tidur, dan obat. Berisi input ukuran n, tabel hasil, dan grafik. Cocok untuk tugas analisis kompleksitas algoritma.">
+<style>
+:root{--bg:#fff;--ink:#111;--mute:#666;--line:#ddd;--it:#c0392b;--nr:#7a4fd1;--re:#2f6fab;--cp:#8a6d1a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#000;--ink:#eee;--mute:#999;--line:#333;--it:#e5675f;--nr:#a78bfa;--re:#5b9bd5;--cp:#c9a94e}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#000;--ink:#eee;--mute:#999;--line:#333;--it:#e5675f;--nr:#a78bfa;--re:#5b9bd5;--cp:#c9a94e}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Arial,Helvetica,sans-serif}
+main{max-width:920px;margin:auto;padding:24px 16px}
+h1{font-size:1.7rem;margin:0}
+h2{font-size:1.05rem;margin:0 0 10px}
+p{color:var(--mute);margin:6px 0 18px}
+section{border-top:1px solid var(--line);padding:18px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+label{display:block;font-weight:600}
+input[type=number],input[type=text]{width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:2px;background:var(--bg);color:var(--ink);font:inherit}
+fieldset{border:0;padding:0;margin:14px 0;display:flex;flex-wrap:wrap;gap:16px}
+legend{font-weight:600;margin-bottom:6px}
+fieldset label{font-weight:400}
+button{font:inherit;padding:8px 16px;border:1px solid var(--ink);border-radius:2px;background:var(--ink);color:var(--bg);cursor:pointer}
+button:disabled{opacity:.5}
+input[type=checkbox]{accent-color:var(--ink)}
+:focus-visible{outline:2px solid var(--re);outline-offset:2px}
+#msg{margin-left:12px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+.chart{position:relative;height:340px}
+.note{font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Proyeksi pasien: iteratif vs rekursif</h1>
+<p>P(n) = P₀ × (1 + r)ⁿ. Bandingkan waktu menghitung pangkatnya pada berbagai ukuran n.</p>
+<section>
+<div class="grid">
+<label>Pasien awal (P₀)<input id="p0" type="number" value="920" min="1"></label>
+<label>Pertumbuhan per bulan (%)<input id="r" type="number" value="1" step="0.01"></label>
+<label>Pasien yang butuh tempat tidur (%)<input id="bed" type="number" value="20" min="0" max="100"></label>
+<label>Dosis obat per pasien per hari<input id="obat" type="number" value="3" min="0"></label>
+</div>
+<label style="margin-top:12px">Ukuran input n (pisahkan dengan koma)<input id="ns" type="text" value="1, 10, 100, 1000, 2000, 4000, 6000, 8000, 10000"></label>
+<fieldset>
+<legend>Algoritma</legend>
+<label><input type="checkbox" id="useIn" checked> Iteratif naif, O(n)</label>
+<label><input type="checkbox" id="useRn"> Rekursif naif, O(n)</label>
+<label><input type="checkbox" id="useIc"> Iteratif cepat, O(log n)</label>
+<label><input type="checkbox" id="useRc" checked> Rekursif cepat, O(log n)</label>
+</fieldset>
+<button id="run">Jalankan pengujian</button><span id="msg" role="status"></span>
+</section>
+<section>
+<h2>Tabel running time (mikrodetik per eksekusi)</h2>
+<div class="scroll"><table><thead id="head"></thead><tbody id="body"><tr><td>Belum ada data. Jalankan pengujian.</td></tr></tbody></table></div>
+<p class="note" id="sum"></p>
+</section>
+<section>
+<h2>Grafik running time</h2>
+<label style="font-weight:400"><input type="checkbox" id="log"> Skala logaritmik pada sumbu waktu</label>
+<div class="chart"><canvas id="c"></canvas></div>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+
+// O(n): n kali perkalian
+function iterNaif(a,n){let h=1;for(let i=0;i<n;i++)h*=a;return h}
+function rekNaif(a,n){return n===0?1:a*rekNaif(a,n-1)}
+// O(log n): kuadratkan basis, bagi dua eksponen
+function iterCepat(a,n){let h=1;while(n>0){if(n%2===1)h*=a;a*=a;n=Math.floor(n/2)}return h}
+function rekCepat(a,n){if(n===0)return 1;const h=rekCepat(a,Math.floor(n/2));return n%2===0?h*h:h*h*a}
+// jumlah perkalian (cara hitung sama dengan fungsi hitung di kode kelompok)
+const mulNaif=n=>n;
+const mulCepat=n=>n===0?0:mulCepat(Math.floor(n/2))+(n%2===0?1:2);
+
+const ALG=[
+ {box:'useIn',nama:'Iteratif naif',f:iterNaif,warna:'--it'},
+ {box:'useRn',nama:'Rekursif naif',f:rekNaif,warna:'--nr'},
+ {box:'useIc',nama:'Iteratif cepat',f:iterCepat,warna:'--cp'},
+ {box:'useRc',nama:'Rekursif cepat',f:rekCepat,warna:'--re'}];
+
+let sink=0,chart,last;
+// ulangi sampai total >= 20 ms, lalu rata-ratakan; null jika tumpukan rekursi habis
+function ukur(f,a,n){
+ try{
+  let reps=0,batch=16,t=0;const start=performance.now();
+  while(t<20){for(let i=0;i<batch;i++)sink+=f(a+(i%2)*1e-12,n);reps+=batch;batch*=2;t=performance.now()-start}
+  return t*1000/reps;
+ }catch(e){return null}
+}
+const fmt=x=>!isFinite(x)?'terlalu besar':x>=1e12?x.toExponential(3):Math.round(x).toLocaleString('id-ID');
+const fmtT=x=>x===null?'stack overflow':x.toFixed(4);
+
+function gambar(){
+ if(!last||!window.Chart)return;
+ const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+ const axis=(t,extra)=>({title:{display:true,text:t,color:css('--mute')},ticks:{color:css('--mute')},grid:{color:css('--line')},...extra});
+ chart&&chart.destroy();
+ chart=new Chart($('c'),{type:'line',
+  data:{datasets:last.algs.map((g,i)=>({label:g.nama,borderColor:css(g.warna),backgroundColor:css(g.warna),borderDash:g.nama.startsWith('Rekursif')?[6,4]:[],data:last.rows.map(r=>({x:r.n,y:r.t[i]}))}))},
+  options:{maintainAspectRatio:false,animation:false,plugins:{legend:{labels:{color:css('--ink')}}},
+   scales:{x:axis('Ukuran input n',{type:'linear'}),y:axis('Waktu (µs)',{type:$('log').checked?'logarithmic':'linear'})}}});
+}
+
+$('run').onclick=async()=>{
+ const p0=+$('p0').value,a=1+$('r').value/100,bed=$('bed').value/100,obat=+$('obat').value;
+ const ns=[...new Set($('ns').value.split(',').map(s=>s.trim()).filter(Boolean).map(Number))].sort((x,y)=>x-y);
+ const algs=ALG.filter(g=>$(g.box).checked);
+ if(!algs.length){$('msg').textContent='Pilih minimal satu algoritma.';return}
+ if(!ns.length||ns.length>30||ns.some(n=>!Number.isInteger(n)||n<0||n>1e6)){$('msg').textContent='Isi 1 sampai 30 bilangan bulat antara 0 dan 1.000.000.';return}
+ if(!(p0>0)||!(a>0)||!(bed>=0)||!(obat>=0)){$('msg').textContent='Periksa nilai P₀, pertumbuhan, dan persentase.';return}
+ $('run').disabled=true;
+ algs.forEach(g=>ukur(g.f,a,200)); // pemanasan
+ const rows=[];
+ $('head').innerHTML='<tr><th>n</th><th>Proyeksi pasien</th><th>Tempat tidur</th><th>Obat (dosis/hari)</th>'+algs.map(g=>`<th>${g.nama} (µs)</th>`).join('')+'<th>Perkalian naif</th><th>Perkalian cepat</th></tr>';
+ $('body').innerHTML='';
+ for(const n of ns){
+  $('msg').textContent=`Menguji n = ${n.toLocaleString('id-ID')}…`;
+  await new Promise(r=>setTimeout(r,20));
+  const P=p0*rekCepat(a,n),t=algs.map(g=>ukur(g.f,a,n));
+  rows.push({n,t});
+  $('body').insertAdjacentHTML('beforeend',`<tr><td>${n.toLocaleString('id-ID')}</td><td>${fmt(P)}</td><td>${fmt(Math.ceil(P*bed))}</td><td>${fmt(Math.ceil(P*obat))}</td>${t.map(x=>`<td>${fmtT(x)}</td>`).join('')}<td>${mulNaif(n).toLocaleString('id-ID')}</td><td>${mulCepat(n)}</td></tr>`);
+ }
+ last={algs,rows};gambar();
+ const l=rows.at(-1),iN=algs.findIndex(g=>g.nama==='Iteratif naif'),rC=algs.findIndex(g=>g.nama==='Rekursif cepat');
+ $('sum').textContent=(iN>=0&&rC>=0&&l.t[iN]&&l.t[rC]&&l.n>=100)?`Pada n = ${l.n.toLocaleString('id-ID')}, rekursif cepat ${(l.t[iN]/l.t[rC]).toFixed(1).replace('.',',')} kali lebih cepat daripada iteratif naif (${mulCepat(l.n)} vs ${l.n.toLocaleString('id-ID')} perkalian).`:'';
+ $('msg').textContent=window.Chart?'Selesai.':'Selesai, tetapi pustaka grafik gagal dimuat.';
+ $('run').disabled=false;
+};
+$('log').onchange=gambar;
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',gambar);
+new MutationObserver(gambar).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+</script>
+</body>
+</html>
